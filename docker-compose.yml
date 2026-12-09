@@ -12,23 +12,51 @@ services:
       - TOPOSOID_COMMON_IMAGE_RECOGNITION_HOST=toposoid-common-image-recognition-web
       - TOPOSOID_COMMON_IMAGE_RECOGNITION_PORT=9013
       - PLAY_HTTP_PORT=9104
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9104:9104
     depends_on:
       - data-accessor-neo4j-web
       - toposoid-common-image-recognition-web
-      - data-accessor-image-weaviate-web
-      
+      - data-accessor-image-weaviate-web    
+      - data-accessor-redis-web
+    volumes:
+      - keyshare:/tmp/share    
+
+  redis:
+    #restart: always
+    image: redis:7.2
+    ports:
+      - "6379:6379"
+
+  data-accessor-redis-web:
+    image: toposoid/data-accessor-redis-web:0.7-SNAPSHOT
+    environment:
+      - PRIVATE_IP_ADDRESS=data-accessor-redis-web
+      - TOPOSOID_IN_MEMORY_DB_HOST=redis
+      - TOPOSOID_IN_MEMORY_DB_PORT=6379
+      - PLAY_HTTP_PORT=9015
+    ports:
+      - "9015:9015"
+    depends_on:
+      - redis
+    volumes:
+      - keyshare:/tmp/share  
+
   data-accessor-neo4j-web:
     image: toposoid/data-accessor-neo4j-web:0.7-SNAPSHOT
     environment:
       - PRIVATE_IP_ADDRESS=data-accessor-neo4j-web
       - TOPOSOID_GRAPHDB_HOST=neo4j
       - PLAY_HTTP_PORT=9005
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9005:9005
     depends_on:
       - neo4j
+      - data-accessor-redis-web
 
   neo4j:
     image: neo4j:4.4.23
@@ -53,9 +81,13 @@ services:
     environment:
       - TOPOSOID_IMAGE_RECOGNITION_VIT_MODEL=google/vit-base-patch16-224
       - TOPOSOID_IMAGE_RECOGNITION_MOBILE_VIT_MODEL=apple/mobilevit-small
-      - TOPOSOID_IMAGE_RECOGNITION_MOBILE_VIT_USE=1      -
+      - TOPOSOID_IMAGE_RECOGNITION_MOBILE_VIT_USE=1
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9013:9013
+    depends_on:
+      - data-accessor-redis-web
 
   data-accessor-image-weaviate-web:
     image: toposoid/data-accessor-weaviate-web:0.7-SNAPSHOT
@@ -64,10 +96,13 @@ services:
       - TOPOSOID_WEAVIATE_PORT=8081
       - TOPOSOID_WEAVIATE_SIMILARITY_THRESHOLD=0.98
       - TOPOSOID_DATA_ACCESSOR_PORT=9011
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9021:9011
     depends_on:
       - image-weaviate
+      - data-accessor-redis-web
 
   image-weaviate:
     command:
@@ -118,11 +153,14 @@ services:
       - TOPOSOID_CONTENTS_ADMIN_HOST=toposoid-contents-admin-web
       - TOPOSOID_CONTENTS_ADMIN_PORT=9012
       - PLAY_HTTP_PORT=9002
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9002:9002
     depends on:
       - toposoid-knowledge-register-subscriber
       - toposoid-language-detector-web
+      - data-accessor-redis-web
 
   toposoid-knowledge-register-subscriber:
     image: toposoid/toposoid-knowledge-register-subscriber:0.7-SNAPSHOT
@@ -155,10 +193,13 @@ services:
       - TOPOSOID_MQ_KNOWLEDGE_REGISTER_QUENE=toposoid-knowledge-register-queue.fifo
       - TOPOSOID_MQ_ACCESS_KEY=__##YOUR_AWS_ACCESS_KEY##__
       - TOPOSOID_MQ_SECRET_KEY=__##YOUR_AWS_SECRET_KEY##__
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     depends on:
       - elasticmq
       - data-accessor-mysql-web      
       - data-accessor-neo4j-web
+      - data-accessor-redis-web
       - toposoid-sentence-parser-japanese-web
       - toposoid-common-nlp-japanese-web
       - toposoid-sentence-parser-english-web
@@ -180,10 +221,13 @@ services:
       - TOPOSOID_JVM_XMX=1g
       - TOPOSOID_JVM_XSS=512k
       - PLAY_HTTP_PORT=9016
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9016:9016
     depends_on:
       - mysql
+      - data-accessor-redis-web
 
   mysql:
     image: toposoid/toposoid-rdb:0.7-SNAPSHOT
@@ -201,8 +245,13 @@ services:
     environment:
       - PRIVATE_IP_ADDRESS=toposoid-sentence-parser-japanese-web
       - PLAY_HTTP_PORT=9001
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9001:9001
+    depends_on:
+      - data-accessor-redis-web
+
 
   toposoid-common-nlp-japanese-web:
     image: toposoid/toposoid-common-nlp-japanese-web:0.7-SNAPSHOT-lowspec
@@ -215,8 +264,12 @@ services:
       - TOPOSOID_SENTENCEBERT_MODEL_JP=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
       - SENTENCE_TRANSFORMERS_HOME=./models
       - PLAY_HTTP_PORT=9006
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9006:9006
+    depends_on:
+      - data-accessor-redis-web
 
   toposoid-sentence-parser-english-web:
     image: toposoid/toposoid-sentence-parser-english-web:0.7-SNAPSHOT-lowspec
@@ -225,10 +278,13 @@ services:
       - PLAY_HTTP_PORT=9007
       - TOPOSOID_CORENLP_HOST=corenlp
       - TOPOSOID_PARSER_SPACY_MODEL_EN=en_core_web_md
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9007:9007
     depends_on:
-      - corenlp
+      - corenlp    
+      - data-accessor-redis-web
 
   toposoid-common-nlp-english-web:
     image: toposoid/toposoid-common-nlp-english-web:0.7-SNAPSHOT-lowspec
@@ -241,8 +297,13 @@ services:
       - TOPOSOID_SENTENCEBERT_MODEL_EN=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
       - TOPOSOID_SENTENCE_TRANSFORMERS_HOME=./models
       - PLAY_HTTP_PORT=9008
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9008:9008
+    depends_on:
+      - data-accessor-redis-web
+
 
   corenlp:
     image: toposoid/corenlp:3.4.2
@@ -257,8 +318,24 @@ services:
     image: toposoid/toposoid-contents-admin-web:0.7-SNAPSHOT
     environment:
       - TOPOSOID_CONTENTS_URL=http://toposoid-contents-admin-web:9012/contents/
+      - TOPOSOID_RDB_WEB_HOST=data-accessor-mysql-web
+      - TOPOSOID_RDB_WEB_PORT=9016
+      - TOPOSOID_MQ_HOST=elasticmq
+      - TOPOSOID_MQ_PORT=9324
+      - TOPOSOID_MQ_ACCESS_KEY=AK
+      - TOPOSOID_MQ_SECRET_KEY=SK
+      - TOPOSOID_MQ_REGION=MQ-REGION
+      - TOPOSOID_MQ_DOCUMENT_ANALYSIS_QUENE=toposoid-document-analysis-queue.fifo
+      - TOPOSOID_MQ_KNOWLEDGE_REGISTER_QUENE=toposoid-knowledge-register-queue.fifo
+      - TOPOSOID_PDF_SERVICES_CLIENT_ID=__##YOUR_ADOBE_PDF_SERVICES_CLIENT_ID##__
+      - TOPOSOID_PDF_SERVICES_CLIENT_SECRET=__##YOUR_ADOBE_PDF_SERVICES_CLIENT_SECRET##__
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9012:9012
+    depends_on:
+      - data-accessor-redis-web
+
 
   data-accessor-sentence-weaviate-web:
     image: toposoid/data-accessor-weaviate-web:0.7-SNAPSHOT
@@ -267,10 +344,14 @@ services:
       - TOPOSOID_WEAVIATE_PORT=8080
       - TOPOSOID_WEAVIATE_SIMILARITY_THRESHOLD=0.85
       - TOPOSOID_DATA_ACCESSOR_PORT=9011
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9020:9011
     depends_on:
       - sentence-weaviate
+      - data-accessor-redis-web
+
 
   sentence-weaviate:
     command:
@@ -305,10 +386,13 @@ services:
       - TOPOSOID_CONTENTS_ADMIN_PORT=9012      
       - TOPOSOID_FILESCAN_HOST=clamav   
       - TOPOSOID_FILESCAN_PORT=3310
+      - TOPOSOID_IN_MEMORY_DB_WEB_HOST=data-accessor-redis-web 
+      - TOPOSOID_IN_MEMORY_DB_WEB_PORT=9015
     ports:
       - 9024:9024
     depends_on:
       - clamav
+      - data-accessor-redis-web
     command: /bin/bash -c "python -m http.server 8000 -d /app/toposoid-file-upload-facade-web/testdata"
 
 
@@ -317,3 +401,5 @@ services:
     container_name: clamav
     ports:
       - "3310:3310"    
+volumes:
+  keyshare:
