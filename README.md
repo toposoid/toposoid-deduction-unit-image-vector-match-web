@@ -77,7 +77,7 @@ TOKEN=$(docker exec -it $(docker ps --format '{{.ID}}\t{{.Image}}' | awk '$2 ~ /
               "references": [],
               "tableOfContents": [],
               "headlines": []                
-            }}
+            }
         }
     ],
     "claimLogicRelation": [
