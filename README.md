@@ -59,10 +59,10 @@ TOKEN=$(docker exec -it $(docker ps --format '{{.ID}}\t{{.Image}}' | awk '$2 ~ /
                         "surfaceIndex": 0,
                         "isWholeSentence": false,
                         "originalUrlOrReference": "http://images.cocodataset.org/val2017/000000039769.jpg"},
-                    "x": 11,
-                    "y": 11,
-                    "width": 446,
-                    "height": 310
+                    "x": 0,
+                    "y": 0,
+                    "width": -1,
+                    "height": -1
                 }
             }],
             "knowledgeForTables": [],
@@ -77,7 +77,7 @@ TOKEN=$(docker exec -it $(docker ps --format '{{.ID}}\t{{.Image}}' | awk '$2 ~ /
               "references": [],
               "tableOfContents": [],
               "headlines": []                
-            }}
+            }
         }
     ],
     "claimLogicRelation": [
@@ -86,8 +86,9 @@ TOKEN=$(docker exec -it $(docker ps --format '{{.ID}}\t{{.Image}}' | awk '$2 ~ /
 ```
 ```bash
 # Deduction
-TOKEN=$(docker exec -it $(docker ps --format '{{.ID}}\t{{.Image}}' | awk '$2 ~ /toposoid-deduction-unit-image-vector-match-web/ {print $1}') bash -c "cd /app/toposoid-deduction-unit-image-vector-match-web && ./get_test_token.sh") && curl -X POST -H "Content-Type: application/json" -H 'X_TOPOSOID_TRANSVERSAL_STATE: {"userId":"ossuser", "username":"guest", "roleId":0, "csrfToken":"'$TOKEN'"}' -d '{
-  "analyzedSentenceObjects": [
+cat <<'EOT' > template.sh
+TARGET_JSON=$(cat <<EOF
+ { "analyzedSentenceObjects": [
     {
       "nodeMap": {
         "4adf4814-455e-426c-a51a-92421559bc73-2": {
@@ -199,12 +200,12 @@ TOKEN=$(docker exec -it $(docker ps --format '{{.ID}}\t{{.Image}}' | awk '$2 ~ /
             "knowledgeFeatureReferences": [
               {
                 "source": "http://images.cocodataset.org/val2017/000000039769.jpg",
-                "url": "http://toposoid-contents-admin-web:9012/contents/temporaryUse/01a2a69e-04bf-7a30-9406-97ca86eec5b2.jpg",
+                "url": "$URL",
                 "featureInputType": 0,
                 "propositionId": "00844155-4f2c-40ae-8935-3c45ea2ad260",
                 "featureExtendedFields": {},
                 "sentenceId": "4adf4814-455e-426c-a51a-92421559bc73",
-                "featureId": "01a2a69e-04bf-7a30-9406-97ca86eec5b2",
+                "featureId": "$FEATURE_ID",
                 "featureType": 1
               }
             ]
@@ -270,7 +271,7 @@ TOKEN=$(docker exec -it $(docker ps --format '{{.ID}}\t{{.Image}}' | awk '$2 ~ /
       },
       "deductionResult": {
         "authenticityType": 0,
-        "coveredPropositionEdges": [],
+        "coveredPropositionEdges": $COVERED_EDGES,
         "evidenceKnowledgeList": [],
         "deductionPhaseType": 1
       }
@@ -282,7 +283,72 @@ TOKEN=$(docker exec -it $(docker ps --format '{{.ID}}\t{{.Image}}' | awk '$2 ~ /
     "llmModelHyperParameters": {},
     "maxTargetKnowledgeCount": 10
   }
-}' http://localhost:9104/execute
+}
+EOF
+)
+EOT
+
+TOKEN=$(docker exec -it $(docker ps --format '{{.ID}}\t{{.Image}}' | awk '$2 ~ /toposoid-deduction-unit-image-vector-match-web/ {print $1}') bash -c "cd /app/toposoid-deduction-unit-image-vector-match-web && ./get_test_token.sh") && IMAGE_JSON=$(curl -X POST http://localhost:9024/upload   -H 'X_TOPOSOID_TRANSVERSAL_STATE: {"userId":"ossuser","username":"guest","roleId":0,"csrfToken":"'$TOKEN'"}' -F "featureType=1"   -F "url=http://images.cocodataset.org/val2017/000000039769.jpg") && URL=$(echo "$IMAGE_JSON" | grep -o '"url": *"[^"]*"' | sed 's/"url": *"\([^"]*\)"/\1/') && FEATURE_ID=$(basename "$URL" .jpg) && DEDUCTION_OUTPUT=$(COVERED_EDGES="[]" && source template.sh && curl -X POST -H "Content-Type: application/json" -H 'X_TOPOSOID_TRANSVERSAL_STATE: {"userId":"ossuser", "username":"guest", "roleId":0, "csrfToken":"'$TOKEN'"}' -d "$TARGET_JSON" http://localhost:9101/execute) &&  COVERED_EDGES=$(echo $DEDUCTION_OUTPUT | jq '.. | .coveredPropositionEdges? // empty') && source template.sh && curl -X POST -H "Content-Type: application/json" -H 'X_TOPOSOID_TRANSVERSAL_STATE: {"userId":"ossuser", "username":"guest", "roleId":0, "csrfToken":"'$TOKEN'"}' --data-binary @- <<< "$TARGET_JSON" http://localhost:9104/execute
+```
+
+## Output
+```json
+[
+  {
+    "propositionId": "00844155-4f2c-40ae-8935-3c45ea2ad260",
+    "sentenceId": "4adf4814-455e-426c-a51a-92421559bc73",
+    "coveredPropositionEdges": [
+      {
+        "sourceNode": {
+          "terminalSurface": "ペットが",
+          "terminalId": "4adf4814-455e-426c-a51a-92421559bc73-0",
+          "isConfirmed": true,
+          "terminalUrl": "",
+          "matchedKnowledgeNodes": [
+            {
+              "propositionId": "01a2a813-d205-702d-a1bc-7e5129789c74",
+              "isNegativeMeaning": false,
+              "featureInfo": {
+                "featureId": "01a2a813-d208-700c-a03e-4a0a5faf4ece",
+                "featureType": 1,
+                "similarity": 0.9506547
+              },
+              "nodeType": 1,
+              "deductionUnit": "ClauseImageMatch",
+              "nodeId": "01a2a813-d208-700c-a03e-4a0a5faf4ece",
+              "sentenceId": "01a2a813-d206-7186-ab3e-4a5f94448021",
+              "isDenialWord": false,
+              "caseNameOnEdge": "ガ格"
+            }
+          ]
+        },
+        "destinationNode": {
+          "terminalSurface": "います。",
+          "terminalId": "4adf4814-455e-426c-a51a-92421559bc73-2",
+          "isConfirmed": true,
+          "terminalUrl": "",
+          "matchedKnowledgeNodes": [
+            {
+              "propositionId": "01a2a813-d205-702d-a1bc-7e5129789c74",
+              "isNegativeMeaning": false,
+              "featureInfo": {
+                "featureId": "",
+                "featureType": -1,
+                "similarity": -1
+              },
+              "nodeType": 1,
+              "deductionUnit": "ClauseImageMatch",
+              "nodeId": "01a2a813-d206-7186-ab3e-4a5f94448021-2",
+              "sentenceId": "01a2a813-d206-7186-ab3e-4a5f94448021",
+              "isDenialWord": false,
+              "caseNameOnEdge": "ガ格"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
 ```
 
 ## For details on Input Json
